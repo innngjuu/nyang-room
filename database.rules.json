@@ -85,6 +85,23 @@
             ".validate": "newData.hasChildren(['type', 'name', 'msg', 'uid', 'ts']) && newData.child('uid').val() === auth.uid && newData.child('type').isString() && newData.child('type').val().length <= 8 && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 10 && newData.child('msg').isString() && newData.child('msg').val().length > 0 && newData.child('msg').val().length <= 60 && newData.child('ts').val() === now"
           }
         },
+        "src": {
+          "ref": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "utm_source": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "utm_medium": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "utm_campaign": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
         "$other": {
           ".validate": false
         }
