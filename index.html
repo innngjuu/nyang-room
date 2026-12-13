@@ -1127,9 +1127,11 @@ if(ONLINE){
       else await auth.signInWithPopup(provider);
     }catch(e){
       if(e.code==='auth/credential-already-in-use'||e.code==='auth/email-already-in-use'){ await auth.signInWithCredential(e.credential); }
-      else if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment'){ showInApp(); return false; }
+      else if(e.code==='auth/operation-not-supported-in-this-environment'){ showInApp(); return false; }
+      else if(e.code==='auth/popup-blocked'){ toast('팝업이 막혔어요. 브라우저에서 팝업을 허용하고 다시 눌러 주세요',4500); return false; }
       else if(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request'){ return false; }
-      else { toast('로그인하지 못했어요. 다시 해 주세요'); return false; }
+      else if(e.code==='auth/unauthorized-domain'){ toast('이 주소가 Firebase 승인된 도메인에 없어요',4000); return false; }
+      else { toast('로그인하지 못했어요 ('+(e.code||e.message||'unknown')+')',5000); console.error(e); return false; }
     }
     Net.uid=auth.currentUser.uid; return true;
   }
