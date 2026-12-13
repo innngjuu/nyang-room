@@ -1064,10 +1064,22 @@ resize(); refresh(false);
 if(ONLINE){
   firebase.initializeApp(CFG);
   let AN=null; try{ if(firebase.analytics&&CFG.measurementId) AN=firebase.analytics(); }catch(e){}
-  logE=(n,p)=>{ try{ AN&&AN.logEvent(n,p||{}); }catch(e){} };
+  logE=(n,p)=>{ try{ AN&&AN.logEvent(n,{room_id:roomId||'',src:SRC.ref?'friend':(SRC.utm_source||'direct'),...(p||{})}); }catch(e){} };
   const db=firebase.database(), auth=firebase.auth(), TS=firebase.database.ServerValue.TIMESTAMP, R=p=>db.ref(p);
   const MYKEY='nyang-myroom', qs=new URLSearchParams(location.search);
   let myRoom=null; try{ myRoom=localStorage.getItem(MYKEY); }catch(e){}
+  // 유입 출처: 처음 들어온 경로 하나만 기억해요 (친구 방 ref, 릴스 utm)
+  const SRCKEY='nyang-src', UTM={}; let SRC={}; try{ SRC=JSON.parse(localStorage.getItem(SRCKEY)||'null')||{}; }catch(e){}
+  ['utm_source','utm_medium','utm_campaign','ref'].forEach(k=>{ const v=qs.get(k); if(v) UTM[k]=v.slice(0,40); });
+  if(!UTM.utm_source&&!UTM.ref){ // 파라미터 없이 들어오면 앱·이전 페이지로 출처 짐작 (릴스·프로필 링크는 인스타 인앱으로 열림)
+    const ua=navigator.userAgent, rf=(document.referrer||'').toLowerCase();
+    const app=/Instagram/i.test(ua)?'instagram':/KAKAOTALK/i.test(ua)?'kakaotalk':/FBAN|FBAV/i.test(ua)?'facebook':/everytimeApp/i.test(ua)?'everytime':/NAVER\(/i.test(ua)?'naver':/Line\//i.test(ua)?'line'
+      :/instagram\./.test(rf)?'instagram':/kakao/.test(rf)?'kakaotalk':/threads\./.test(rf)?'threads':/(twitter|x)\.com|t\.co\//.test(rf)?'x':'';
+    if(app){ UTM.utm_source=app; UTM.utm_medium=/Instagram|KAKAOTALK|FBAN|FBAV|everytimeApp|NAVER\(|Line\//i.test(ua)?'inapp':'referral'; }
+  }
+  const saveSrc=o=>{ if(SRC.ts||!Object.keys(o).length) return; SRC={...o,ts:Date.now()}; try{ localStorage.setItem(SRCKEY,JSON.stringify(SRC)); }catch(e){} };
+  if(!qs.get('room')) saveSrc(UTM);
+  const srcParams=()=>{ const o={}; ['ref','utm_source','utm_medium','utm_campaign'].forEach(k=>{ if(SRC[k]) o[k]=SRC[k]; }); return o; };
   const roomLink=id=>location.origin+location.pathname+'?room='+id;
   const BAD=['씨발','시발','ㅅㅂ','병신','ㅂㅅ','개새','좆','지랄','fuck','shit'];
   const clean=t=>BAD.reduce((s,w)=>s.split(w).join('♡'.repeat(w.length)),t);
@@ -1094,7 +1106,7 @@ if(ONLINE){
     roomId=id; gate('<div class="gatebox"><p>방으로 가는 중…</p></div>');
     R('rooms/'+id+'/owner').once('value').then(s=>{
       if(!s.exists()){ showCreate('방을 찾을 수 없어요. 내 방을 새로 만들어 볼까요?'); return; }
-      logE('room_view',{role:s.val()===Net.uid?'owner':'visitor'}); isOwner=s.val()===Net.uid; if(isOwner){ myRoom=id; try{ localStorage.setItem(MYKEY,id); }catch(e){} }
+      isOwner=s.val()===Net.uid; if(!isOwner) saveSrc({...UTM,ref:UTM.ref||id}); logE('room_view',{role:isOwner?'owner':'visitor'}); if(isOwner){ myRoom=id; try{ localStorage.setItem(MYKEY,id); }catch(e){} }
       setRoleUI(); gate('');
       R('rooms/'+id+'/name').on('value',n=>{ roomName=n.val()||''; netRoomName=roomName; relabel(); refresh(false); document.title=roomName?`${roomName}네 방 · 난롯불 냥이 방`:'난롯불 냥이 방'; });
       R('rooms/'+id+'/deco').on('value',d=>{ if(d.exists()){ Object.assign(deco,d.val()); applyDeco(true); } });
@@ -1117,7 +1129,8 @@ if(ONLINE){
   function showInApp(){
     gate(`<div class="gatebox"><h2>사파리나 크롬에서 열어 주세요</h2><p>인스타·카톡 안에서는 구글 로그인이 막혀 있어요. 오른쪽 위 ··· 메뉴에서 <b>다른 브라우저로 열기</b>를 누르거나, 링크를 복사해서 사파리·크롬에 붙여넣어 주세요.</p>
       <div class="row"><button type="button" class="ghost" id="gBack">돌아가기</button><button type="button" class="primary" id="gCopy">링크 복사</button></div></div>`);
-    $('#gCopy').addEventListener('click',async()=>{ try{ await navigator.clipboard.writeText(location.origin+location.pathname); toast('링크를 복사했어요'); }catch(e){ toast(location.origin+location.pathname,4000); } });
+    const sp=new URLSearchParams({...srcParams(),...(roomId&&!isOwner&&!SRC.ref?{ref:roomId}:{}),via:'inapp'}), link=location.origin+location.pathname+'?'+sp;
+    $('#gCopy').addEventListener('click',async()=>{ logE('inapp_copy'); try{ await navigator.clipboard.writeText(link); toast('링크를 복사했어요'); }catch(e){ toast(link,4000); } });
     $('#gBack').addEventListener('click',()=>gate(''));
   }
   async function googleIn(){
@@ -1157,8 +1170,8 @@ if(ONLINE){
     $('#gMake').addEventListener('click',async()=>{
       const name=$('#gName').value.trim(); if(!name){ $('#gName').focus(); return; }
       $('#gMake').disabled=true;
-      try{ const ref=R('rooms').push(); await ref.set({owner:Net.uid,name,createdAt:TS}); await R('users/'+Net.uid+'/room').set(ref.key); logE('room_create');
-        try{ localStorage.setItem(MYKEY,ref.key); }catch(e){} location.href='?room='+ref.key; }
+      try{ const ref=R('rooms').push(), src=srcParams(); if(src.ref===ref.key) delete src.ref; await ref.set({owner:Net.uid,name,createdAt:TS,...(Object.keys(src).length?{src}:{})}); await R('users/'+Net.uid+'/room').set(ref.key); logE('room_create',{via:src.ref?'friend':(src.utm_source||'direct')});
+        try{ localStorage.setItem(MYKEY,ref.key); }catch(e){} setTimeout(()=>{ location.href='?room='+ref.key; },400); }
       catch(e){ $('#gMake').disabled=false; toast('방을 만들지 못했어요. 잠시 후 다시 해 주세요'); }
     });
   }
@@ -1187,7 +1200,7 @@ if(ONLINE){
 
   // 버튼
   $('#myRoomBtn').addEventListener('click',()=>{ if(myRoom) location.href='?room='+myRoom; else showCreate(); });
-  $('#shareBtn').onclick=async()=>{ const link=roomLink(roomId); logE('share',{method:navigator.share?'sheet':'copy'});
+  $('#shareBtn').onclick=async()=>{ const link=roomLink(roomId)+'&utm_source=friend&utm_medium=share'; logE('share',{method:navigator.share?'sheet':'copy'});
     try{ if(navigator.share){ await navigator.share({title:`${roomName}네 난롯불 방`,text:'내 방에 냥이 한 마리 보내줘!',url:link}); return; } }catch(e){ return; }
     try{ await navigator.clipboard.writeText(link); toast('방 링크를 복사했어요'); }catch(e){ toast(link,4000); } };
   $('#inboxBtn').addEventListener('click',()=>{
@@ -1197,7 +1210,7 @@ if(ONLINE){
 
   const unsub=auth.onAuthStateChanged(async u=>{
     if(!u){ auth.signInAnonymously().catch(()=>gate('<div class="gatebox"><p>연결하지 못했어요. 새로고침해 주세요.</p></div>')); return; }
-    unsub(); Net.uid=u.uid;
+    unsub(); Net.uid=u.uid; if(qs.get('via')==='inapp') logE('inapp_return');
     if(!myRoom){ const r=await findMyRoom(); if(r){ myRoom=r; try{ localStorage.setItem(MYKEY,r); }catch(e){} } }
     const id=qs.get('room')||myRoom;
     if(id){ if(!qs.get('room')) history.replaceState(null,'','?room='+id); startRoom(id); } else showCreate();
