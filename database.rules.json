@@ -151,6 +151,10 @@
           ".write": "auth != null",
           ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
         },
+        "cheers": {
+          ".write": "auth != null",
+          ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
+        },
         "$other": {
           ".validate": false
         }
@@ -162,6 +166,24 @@
           ".read": "auth != null && auth.uid === $uid",
           ".write": "auth != null && auth.uid === $uid && root.child('rooms/' + newData.val() + '/owner').val() === auth.uid",
           ".validate": "newData.isString() && newData.val().length <= 40"
+        }
+      }
+    },
+    "cheers": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && !data.exists()",
+        ".validate": "newData.hasChildren(['msg','ts']) && newData.child('ts').val() === now",
+        "msg": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
+        },
+        "ts": {
+          ".validate": true
+        },
+        "room": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }
