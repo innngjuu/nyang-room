@@ -197,6 +197,15 @@ textarea{width:100%;border:0;border-radius:14px;background:#fff6ea;color:var(--i
     <div class="row"><button type="button" class="primary" id="listClose">닫기</button></div>
   </div>
 </div>
+<div class="sheet-bg" id="joinSheet">
+  <div class="sheet">
+    <div class="joincat">🐈</div>
+    <h2 id="joinTitle"></h2>
+    <p>나도 방을 만들면 친구들이 냥이를 보내줘요.<br>크리스마스까지 몇 마리 모일까?</p>
+    <div class="row"><button type="button" class="ghost" id="joinLater">나중에</button><button type="button" class="primary" id="joinMake">나도 내 방 만들기</button></div>
+  </div>
+</div>
+<style>.joincat{font-size:46px;line-height:1;margin-bottom:10px}#joinSheet .sheet h2{word-break:keep-all}</style>
 <div class="sheet-bg" id="donSheet">
   <div class="sheet">
     <h2>서류 탈락 n번째…<br>붕어빵 한 개만 부탁드려요</h2>
@@ -855,7 +864,7 @@ $('#sendForm').addEventListener('submit',e=>{
   const name=$('#nameIn').value.trim().replace(/냥이$/,''), msg=$('#msgIn').value.trim();
   if(!name||!msg) return;
   const from=$('#fromIn').value.trim(); if(!from) return;
-  if(ONLINE){ Net.sendCat({name,coat,msg,from}).then(()=>{ setTimeout(()=>toast(`${name}냥이가 쪽지를 물고 놀러 갔어요`),500); }).catch(()=>toast('보내지 못했어요. 다시 해 주세요'));
+  if(ONLINE){ Net.sendCat({name,coat,msg,from}).then(()=>{ if(Net.afterSend&&Net.afterSend(name)) return; setTimeout(()=>toast(`${name}냥이가 쪽지를 물고 놀러 갔어요`),500); }).catch(()=>toast('보내지 못했어요. 다시 해 주세요'));
     $('#sendSheet').classList.remove('on'); e.target.reset(); $('#msgCount').textContent='0 / 80'; return; }
   const d={name,coat,msg,from}; cats.push(d); save();
   const g=makeCat(d,cats.length-1); g.userData.drop=1; g.position.y=6;
@@ -1199,7 +1208,16 @@ if(ONLINE){
   R('public/count').on('value',s=>{ pubTotal=s.val()||0; refresh(false); });
 
   // 버튼
-  $('#myRoomBtn').addEventListener('click',()=>{ if(myRoom) location.href='?room='+myRoom; else showCreate(); });
+  const SENTKEY='nyang-sent'; let sent=false; try{ sent=!!localStorage.getItem(SENTKEY); }catch(e){}
+  $('#myRoomBtn').addEventListener('click',()=>{ if(myRoom){ location.href='?room='+myRoom; return; } logE('create_click',{from:'button',sent:sent?'yes':'no'}); showCreate(); });
+  // 냥이를 보낸 직후: 방이 없는 방문자에게 내 방 만들기 권하기
+  Net.afterSend=name=>{ sent=true; try{ localStorage.setItem(SENTKEY,'1'); }catch(e){}
+    if(myRoom||isOwner) return false;
+    $('#joinTitle').textContent=`${name}냥이가 ${roomName?roomName+'네 ':''}방에 도착했어요!`;
+    setTimeout(()=>{ $('#joinSheet').classList.add('on'); logE('join_prompt'); },700); return true; };
+  $('#joinLater').addEventListener('click',()=>{ $('#joinSheet').classList.remove('on'); logE('join_dismiss'); });
+  $('#joinSheet').addEventListener('click',e=>{ if(e.target.id==='joinSheet'){ e.target.classList.remove('on'); logE('join_dismiss'); } });
+  $('#joinMake').addEventListener('click',()=>{ $('#joinSheet').classList.remove('on'); logE('create_click',{from:'after_send',sent:'yes'}); showCreate(); });
   $('#shareBtn').onclick=async()=>{ const link=roomLink(roomId)+'&utm_source=friend&utm_medium=share'; logE('share',{method:navigator.share?'sheet':'copy'});
     try{ if(navigator.share){ await navigator.share({title:`${roomName}네 난롯불 방`,text:'내 방에 냥이 한 마리 보내줘!',url:link}); return; } }catch(e){ return; }
     try{ await navigator.clipboard.writeText(link); toast('방 링크를 복사했어요'); }catch(e){ toast(link,4000); } };
