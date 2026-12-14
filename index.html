@@ -227,6 +227,11 @@ textarea{width:100%;border:0;border-radius:14px;background:#fff6ea;color:var(--i
   <div class="sheet">
     <h2>서류 탈락 n번째…<br>붕어빵 한 개만 부탁드려요</h2>
     <p class="donnote" id="donNote" hidden></p>
+    <div class="cheer" hidden>
+      <label for="cheerIn">붕어빵 대신 <b>응원 한마디</b>도 좋아요 💛 <small>(만든 사람만 볼 수 있어요)</small></label>
+      <div class="cheerrow"><textarea id="cheerIn" maxlength="80" rows="2" placeholder="냥이 방 덕분에 따뜻했어요! 취뽀 기원 🙏"></textarea><button type="button" class="ghost cheerbtn" id="cheerSend">보내기</button></div>
+      <p class="cheermsg" id="cheerMsg" hidden></p>
+    </div>
     <div class="row"><button type="button" class="ghost" id="donClose">닫기</button><a class="primary donlink" id="donLink" target="_blank" rel="noopener">붕어빵 사주기</a></div>
   </div>
 </div>
@@ -234,6 +239,14 @@ textarea{width:100%;border:0;border-radius:14px;background:#fff6ea;color:var(--i
 .dons{display:grid;gap:8px;margin-bottom:12px}
 .dons div{display:flex;justify-content:space-between;align-items:center;background:#4a382c;border-radius:14px;padding:12px 16px}
 .dons span{color:#ffd27a;white-space:nowrap}
+.cheer{margin:4px 0 14px}
+.cheer label{display:block;font-size:13px;color:var(--muted);margin:0 0 6px}
+.cheer small{font-size:12px;opacity:.8;display:block;margin-top:2px}
+.cheer label b{color:#ffb15c}
+.cheerrow{display:flex;gap:8px;align-items:stretch}
+.cheerrow textarea{flex:1;min-height:56px;resize:none;border-radius:14px;padding:10px 12px;font:15px "Gowun Dodum",sans-serif;border:0;background:#fff6ea;color:#2b1d14}
+.cheerbtn{flex:none;width:76px;border-radius:14px;min-height:56px;font-size:15px}
+.cheermsg{font-size:13px!important;color:#f6c98a!important;margin:8px 0 0!important}
 .donnote{font-size:13px!important;margin:0 0 4px!important}
 .donlink{display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:18px;min-height:52px}
 .donlink[aria-disabled=true]{opacity:.45;pointer-events:none}
@@ -306,7 +319,11 @@ scene.background = new THREE.Color(0x3a2a20);
 const camera = new THREE.PerspectiveCamera(36,1,0.1,100);
 const target = new THREE.Vector3(-1.4,.8,-.5);
 let az = 0.16, el = 0.18, dist = 17;
-let roomDist=null, pinching=false;
+let roomDist=null, vilDist=null, pinching=false;
+// 마을 확대: 가까이 갈수록 시선을 광장 트리 가운데로 옮겨요
+const VIL_MIN=12, vilBase=()=>{ const w=box.clientWidth||innerWidth,h=box.clientHeight||innerHeight; return w/h<.75?42:38; };
+function zoomVil(d){ const base=vilBase(); vilDist=Math.max(VIL_MIN,Math.min(base+8,d)); dist=vilDist;
+  const f=Math.max(0,Math.min(1,(base-dist)/(base-VIL_MIN))), t0=VIEWS.village.t; target.set(t0[0]*(1-f), t0[1]+(4.3-t0[1])*f, t0[2]*(1-f)); placeCam(); }
 function placeCam(){
   camera.position.set(target.x+Math.sin(az)*Math.cos(el)*dist, target.y+Math.sin(el)*dist, target.z+Math.cos(az)*Math.cos(el)*dist);
   camera.lookAt(target);
@@ -315,7 +332,7 @@ function resize(){
   const w=box.clientWidth||innerWidth,h=box.clientHeight||innerHeight, tall=w/h<.75;
   renderer.setSize(w,h,false); camera.aspect=w/h; camera.fov=tall?50:36;
   const vil=typeof view!=='undefined'&&view==='village';
-  dist = vil ? (tall?42:38) : (roomDist!=null?roomDist:(tall?11.5:9.5));
+  dist = vil ? (vilDist!=null?vilDist:(tall?42:38)) : (roomDist!=null?roomDist:(tall?11.5:9.5));
   camera.updateProjectionMatrix(); placeCam();
 }
 addEventListener('resize',resize);
@@ -971,9 +988,9 @@ function go(v){
   view=v; az=VIEWS[v].az; el=VIEWS[v].el; target.set(...VIEWS[v].t);
   $('#roomBtns').hidden=v!=='room'; $('#villBtns').hidden=v!=='village'; $('#treeSw').hidden=v!=='village'; $('#hint').hidden=v!=='room'; treeHint();
   $('#goBtn').textContent=v==='room'?'마을 가기':'내 방 가기';
-  $('#hint').textContent=v==='room'?'드래그로 둘러보기 · 두 손가락으로 확대':'오너먼트를 누르면 메시지, 주황 지붕은 내 방이에요';
+  $('#hint').textContent=v==='room'?'드래그로 둘러보기 · 두 손가락으로 확대':'두 손가락으로 확대 · 오너먼트를 누르면 메시지';
   $('#sample').textContent=v==='room'?'프로토타입 · 처음 두 마리는 예시예요 · 쪽지는 이 기기에만 저장돼요':'프로토타입 · 친구·오너먼트·모두의 트리는 예시예요 · 편지를 보낸 친구마다 집이 생겨요';
-  resize(); refresh(false);
+  resize(); if(v==='village'&&vilDist!=null) zoomVil(vilDist); refresh(false);
 }
 $('#goBtn').addEventListener('click',()=>go(view==='room'?'village':'room'));
 /* ---------- 구도 직접 맞추기 ---------- */
@@ -994,10 +1011,10 @@ $('#camDone').addEventListener('click',()=>{ $('#camPanel').hidden=true; });
 $('#camReset').addEventListener('click',()=>{ az=CAMDEF.az; el=CAMDEF.el; target.fromArray(CAMDEF.t); roomDist=null; resize(); syncCam(); });
 $('#camCopy').addEventListener('click',async()=>{ try{ await navigator.clipboard.writeText(camText()); toast('구도를 복사했어요. 채팅에 붙여넣어 주세요'); }catch(e){ toast('복사가 안 돼요. 아래 글자를 길게 눌러 복사해 주세요'); } });
 // 휠·핀치 줌 (방에서)
-renderer.domElement.addEventListener('wheel',e=>{ if(view!=='room') return; e.preventDefault(); roomDist=Math.max(6,Math.min(30,dist+e.deltaY*.02)); dist=roomDist; placeCam(); syncCam(); },{passive:false});
+renderer.domElement.addEventListener('wheel',e=>{ if(view==='village'){ e.preventDefault(); zoomVil(dist+e.deltaY*.04); return; } if(view!=='room') return; e.preventDefault(); roomDist=Math.max(6,Math.min(30,dist+e.deltaY*.02)); dist=roomDist; placeCam(); syncCam(); },{passive:false});
 { const pts=new Map(); let pd=0;
   renderer.domElement.addEventListener('pointerdown',e=>{ pts.set(e.pointerId,e); if(pts.size===2){ pinching=true; const [a,b]=[...pts.values()]; pd=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); } });
-  renderer.domElement.addEventListener('pointermove',e=>{ if(!pts.has(e.pointerId)) return; pts.set(e.pointerId,e); if(pts.size===2&&view==='room'){ const [a,b]=[...pts.values()], nd=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); if(pd){ roomDist=Math.max(6,Math.min(30,dist*pd/nd)); dist=roomDist; placeCam(); syncCam(); } pd=nd; } });
+  renderer.domElement.addEventListener('pointermove',e=>{ if(!pts.has(e.pointerId)) return; pts.set(e.pointerId,e); if(pts.size===2&&view==='village'){ const [a,b]=[...pts.values()], nd=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); if(pd) zoomVil(dist*pd/nd); pd=nd; return; } if(pts.size===2&&view==='room'){ const [a,b]=[...pts.values()], nd=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); if(pd){ roomDist=Math.max(6,Math.min(30,dist*pd/nd)); dist=roomDist; placeCam(); syncCam(); } pd=nd; } });
   ['pointerup','pointercancel'].forEach(t=>renderer.domElement.addEventListener(t,e=>{ pts.delete(e.pointerId); pd=0; if(!pts.size) pinching=false; })); }
 /* 후원: 카카오페이 송금코드 링크 */
 const DONATE_URL='https://qr.kakaopay.com/FRbvn6SOU';
@@ -1009,6 +1026,17 @@ $('#donBtn').addEventListener('click',()=>{ logE('donate_open');
   $('#donSheet').classList.add('on');
 });
 $('#donClose').addEventListener('click',()=>$('#donSheet').classList.remove('on'));
+// 응원 한마디: 운영자만 볼 수 있고, 한 사람당 한 번
+$('#cheerSend').addEventListener('click',async()=>{
+  const t=$('#cheerIn').value.trim(); if(!t){ $('#cheerIn').focus(); return; }
+  const msg=$('#cheerMsg'), btn=$('#cheerSend'); btn.disabled=true;
+  const done=(txt)=>{ msg.textContent=txt; msg.hidden=false; $('#cheerIn').value=''; };
+  if(ONLINE&&Net&&Net.cheer){
+    try{ await Net.cheer(t); logE('cheer_send'); done('응원 고마워요! 붕어빵보다 더 힘이 나요 🐟💛'); }
+    catch(e){ done('이미 응원을 남겨 주셨어요. 고마워요 💛'); }
+  } else done('응원 고마워요! 붕어빵보다 더 힘이 나요 🐟💛');
+  btn.disabled=false;
+});
 $('#donSheet').addEventListener('click',e=>{ if(e.target.id==='donSheet') e.target.classList.remove('on'); });
 $('#tPrev').addEventListener('click',()=>showTree(treeIdx-1));
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1216,6 +1244,7 @@ if(ONLINE){
     sendCat(d){ logE('cat_send',{coat:d.coat}); const k=R('rooms/'+roomId+'/cats').push().key;
       const cat={name:d.name,coat:d.coat,from:d.from,fromUid:Net.uid,ts:TS}; if(myRoom&&myRoom!==roomId) cat.fromRoom=myRoom;
       return R('rooms/'+roomId).update({['cats/'+k]:cat,['notes/'+k]:d.msg}).then(()=>{ R('public/stats/cats').set(firebase.database.ServerValue.increment(1)).catch(()=>{}); }); },
+    cheer(text){ return R('cheers/'+Net.uid).set({msg:clean(text).slice(0,80),ts:TS,room:roomId||''}).then(()=>{ R('public/stats/cheers').set(firebase.database.ServerValue.increment(1)).catch(()=>{}); }); },
     note(k){ return Promise.all([R('rooms/'+roomId+'/notes/'+k).once('value'),R('rooms/'+roomId+'/replies/'+k).once('value')]).then(([n,r])=>({msg:n.val(),reply:r.val()})); },
     reply(c,text){ logE('reply_send'); const ps=[R('rooms/'+roomId+'/replies/'+c.key).set(text)];
       if(c.fromRoom&&c.fromRoom!==roomId) ps.push(R('rooms/'+c.fromRoom+'/inbox').push({room:roomId,from:roomName,cat:c.name,text,ts:TS}));
