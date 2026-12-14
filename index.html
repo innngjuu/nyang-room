@@ -1002,6 +1002,7 @@ $('#listSheet').addEventListener('click',e=>{ if(e.target.id==='listSheet') e.ta
 $('#tNext').addEventListener('click',()=>showTree(treeIdx+1));
 setSub();
 $('#vShareBtn').addEventListener('click',async()=>{
+  if(ONLINE) return;
   try{ await navigator.clipboard.writeText(location.href); toast('마을 링크를 복사했어요'); }
   catch(e){ toast('지금은 복사가 안 돼요. 주소창 링크를 공유해 주세요'); }
 });
@@ -1218,9 +1219,17 @@ if(ONLINE){
   $('#joinLater').addEventListener('click',()=>{ $('#joinSheet').classList.remove('on'); logE('join_dismiss'); });
   $('#joinSheet').addEventListener('click',e=>{ if(e.target.id==='joinSheet'){ e.target.classList.remove('on'); logE('join_dismiss'); } });
   $('#joinMake').addEventListener('click',()=>{ $('#joinSheet').classList.remove('on'); logE('create_click',{from:'after_send',sent:'yes'}); showCreate(); });
-  $('#shareBtn').onclick=async()=>{ const link=roomLink(roomId)+'&utm_source=friend&utm_medium=share'; logE('share',{method:navigator.share?'sheet':'copy'});
-    try{ if(navigator.share){ await navigator.share({title:`${roomName}네 난롯불 방`,text:'내 방에 냥이 한 마리 보내줘!',url:link}); return; } }catch(e){ return; }
-    try{ await navigator.clipboard.writeText(link); toast('방 링크를 복사했어요'); }catch(e){ toast(link,4000); } };
+  // 공유: 연 것(share_open)과 실제로 보낸 것(share_done)을 나눠 GA + DB(방 주인만)에 기록
+  const stat=k=>{ if(!isOwner||!roomId) return; R('rooms/'+roomId+'/stats/'+k).transaction(v=>(v||0)+1).catch(()=>{}); R('rooms/'+roomId+'/stats/last').set(TS).catch(()=>{}); };
+  async function doShare(where){
+    const link=roomLink(roomId)+'&utm_source=friend&utm_medium='+(where==='village'?'village':'share'), method=navigator.share?'sheet':'copy';
+    logE('share_open',{where,method,role:isOwner?'owner':'visitor'}); stat(where==='village'?'vshare_open':'share_open');
+    const done=()=>{ logE('share_done',{where,method,role:isOwner?'owner':'visitor'}); stat(where==='village'?'vshare_done':'share_done'); };
+    if(navigator.share){ try{ await navigator.share({title:`${roomName}네 난롯불 방`,text:'내 방에 냥이 한 마리 보내줘!',url:link}); done(); }catch(e){} return; }
+    try{ await navigator.clipboard.writeText(link); done(); toast(where==='village'?'마을 링크를 복사했어요':'방 링크를 복사했어요'); }catch(e){ toast(link,4000); }
+  }
+  $('#shareBtn').onclick=()=>doShare('room');
+  $('#vShareBtn').addEventListener('click',()=>doShare('village'));
   $('#inboxBtn').addEventListener('click',()=>{
     $('#listTitle').textContent='답장함'; $('#listSub').textContent=inbox.length?`내가 보낸 냥이에게 온 답장 ${inbox.length}개`:'아직 받은 답장이 없어요';
     $('#mlist').innerHTML=inbox.slice().reverse().map(m=>`<div class="mcard"><span class="sw" style="background:#f7a6b8"></span><div><b>${esc(m.from)}네 방 · ${esc(m.cat)}냥이에게</b><p>${esc(m.text)}</p></div></div>`).join('');
