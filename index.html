@@ -1082,8 +1082,11 @@ renderer.domElement.addEventListener('pointermove',e=>{
   else { az=down.az-dx*.006; el=Math.max(.2,Math.min(1.15,down.el+dy*.004)); }
   placeCam();
 });
+// 모바일: 캔버스를 탭해 시트를 연 직후 같은 탭의 click이 시트 배경에 떨어져 바로 닫히는 문제 방지
+let ghostUntil=0;
+document.addEventListener('click',e=>{ if(Date.now()<ghostUntil&&e.target&&e.target.classList&&e.target.classList.contains('sheet-bg')){ e.stopPropagation(); e.preventDefault(); } },true);
 renderer.domElement.addEventListener('pointerup',e=>{
-  if(down && !down.moved){
+  if(down && !down.moved){ ghostUntil=Date.now()+500;
     const rc=renderer.domElement.getBoundingClientRect(); pt.set((e.clientX-rc.left)/rc.width*2-1,-((e.clientY-rc.top)/rc.height)*2+1);
     ray.setFromCamera(pt,camera);
     if(view==='village'){
