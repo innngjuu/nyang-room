@@ -145,6 +145,15 @@
       "count": {
         ".write": "auth != null",
         ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || newData.val() === data.val() + 1)"
+      },
+      "stats": {
+        "cats": {
+          ".write": "auth != null",
+          ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "users": {
