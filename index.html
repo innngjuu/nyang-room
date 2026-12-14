@@ -57,7 +57,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#17100c;color:var(--cr
 .gobtn{pointer-events:auto;min-height:44px;border-radius:999px;background:#fff6ea;color:var(--ink);padding:0 16px;font-size:15px;flex:none;box-shadow:0 3px 0 rgba(0,0,0,.25)}
 </style>
 <div class="top">
-  <div class="toprow"><div class="pill room"><b id="roomName">모치네 방</b><span><i></i><span id="roomCount">냥이 0마리가 놀러 왔어요</span></span></div><div class="topbtns"><button class="gobtn" id="goBtn">마을 가기</button></div></div>
+  <div class="toprow"><div class="pill room"><b id="roomName">난롯불 냥이 방</b><span><i></i><span id="roomCount">냥이 0마리가 놀러 왔어요</span></span></div><div class="topbtns"><button class="gobtn" id="goBtn">마을 가기</button></div></div>
   <button class="bung" id="donBtn" aria-label="자소서 쓰다 배고픈 취준생 살리기"><svg viewBox="0 0 64 36" width="26" height="15" aria-hidden="true"><path d="M6 18c6-11 22-15 36-10l10-6-2 10 2 12-10-6c-14 5-30 1-36-10z" fill="#d9893a" stroke="#7a4a1f" stroke-width="2.5" stroke-linejoin="round"/><circle cx="16" cy="15" r="2.6" fill="#3a2414"/><path d="M26 10c3 5 3 11 0 16M33 9c3 6 3 12 0 18" stroke="#b56a28" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>자소서 쓰다 배고픈 취준생 살리기</button>
   <div class="pill prog"><span id="progText">흔들의자까지 냥이 3마리</span><div class="bar"><div id="progBar"></div></div></div>
 </div>
@@ -140,7 +140,7 @@ textarea{width:100%;border:0;border-radius:14px;background:#fff6ea;color:var(--i
 </style>
 <div class="sheet-bg" id="sendSheet">
   <form class="sheet" id="sendForm">
-    <h2>모치네 방에 냥이 보내기</h2>
+    <h2>이 방에 냥이 보내기</h2>
     <p>이름을 지어주고 쪽지를 들려 보내면 방에 냥이가 놀러 가요.</p>
     <p class="totalline" hidden>🐈 지금까지 냥이 <b class="totalcats">0</b>마리가 친구 방에 놀러 갔어요</p>
     <label for="fromIn">보내는 사람</label>
@@ -877,6 +877,7 @@ function refresh(anim){
     return;
   }
   $('#roomName').textContent=ONLINE?(roomTitle()):'모치네 방';
+  { const h=$('#sendForm h2'); if(h) h.textContent=ONLINE?(netRoomName?`${netRoomName}네 방에 냥이 보내기`:'이 방에 냥이 보내기'):'모치네 방에 냥이 보내기'; }
   const n=cats.length;
   $('#roomCount').textContent=`냥이 ${n}마리가 놀러 왔어요`;
   const next=UNLOCKS.find(u=>n<u.n), prev=[...UNLOCKS].reverse().find(u=>n>=u.n);
