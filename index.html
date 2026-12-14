@@ -37,6 +37,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#17100c;color:var(--cr
 #scene{position:absolute;inset:0;touch-action:none;z-index:0}
 .top,.bottom{z-index:5}
 #scene canvas{display:block;width:100%;height:100%}
+.ownerlink{pointer-events:auto;align-self:flex-end;background:rgba(43,29,20,.72);color:#fff6ea;border-radius:999px;padding:8px 14px;font-size:13px;min-height:auto;width:auto;box-shadow:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.ownerlink[hidden],.ownerin[hidden]{display:none}
+.ownerin{width:100%;margin-top:12px}
 .top{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 12px 0;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 .pill{background:var(--card);border-radius:999px;padding:10px 18px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .room{align-self:flex-start;line-height:1.25}
@@ -60,6 +63,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#17100c;color:var(--cr
   <div class="toprow"><div class="pill room"><b id="roomName">난롯불 냥이 방</b><span><i></i><span id="roomCount">냥이 0마리가 놀러 왔어요</span></span></div><div class="topbtns"><button class="gobtn" id="goBtn">마을 가기</button></div></div>
   <button class="bung" id="donBtn" aria-label="자소서 쓰다 배고픈 취준생 살리기"><svg viewBox="0 0 64 36" width="26" height="15" aria-hidden="true"><path d="M6 18c6-11 22-15 36-10l10-6-2 10 2 12-10-6c-14 5-30 1-36-10z" fill="#d9893a" stroke="#7a4a1f" stroke-width="2.5" stroke-linejoin="round"/><circle cx="16" cy="15" r="2.6" fill="#3a2414"/><path d="M26 10c3 5 3 11 0 16M33 9c3 6 3 12 0 18" stroke="#b56a28" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>자소서 쓰다 배고픈 취준생 살리기</button>
   <div class="pill prog"><span id="progText">흔들의자까지 냥이 3마리</span><div class="bar"><div id="progBar"></div></div></div>
+  <button type="button" class="ownerlink" id="ownerLink" hidden>이 방 주인이세요? 로그인하고 쪽지 읽기 ›</button>
 </div>
 
 <style>
@@ -160,6 +164,7 @@ textarea{width:100%;border:0;border-radius:14px;background:#fff6ea;color:var(--i
     <h2 id="readTitle"></h2>
     <p id="readSub">쪽지를 펼쳐볼게요</p>
     <div class="letter" id="readMsg"></div>
+    <button type="button" class="primary ownerin" id="ownerIn" hidden>이 방 주인이에요 · 구글로 로그인</button>
     <div id="replyShow" class="reply-show" hidden><b>내 답장</b><div id="replyShowMsg"></div></div>
     <form id="replyForm" hidden>
       <label for="replyIn" class="rlabel">답장</label>
@@ -285,7 +290,7 @@ textarea{width:100%;border:0;border-radius:14px;background:#fff6ea;color:var(--i
 const $ = s => document.querySelector(s);
 const PI = Math.PI;
 const CFG=window.NYANG_FIREBASE||null, ONLINE=!!(CFG&&CFG.apiKey&&window.firebase);
-let logE=()=>{}, Net=null, roomId=null, isOwner=!ONLINE, pubTotal=0, netRoomName='';
+let OWNER_HINT=false, logE=()=>{}, Net=null, roomId=null, isOwner=!ONLINE, pubTotal=0, netRoomName='';
 const COATS = [
   {id:'cheese', body:0xf2a65a, belly:0xfff1dc, stripe:0xd27a35, label:'치즈'},
   {id:'white',  body:0xfbf6ef, belly:0xfbf6ef, label:'흰둥'},
@@ -916,10 +921,11 @@ $('#sendForm').addEventListener('submit',e=>{
 /* ---------- 쪽지 읽기 ---------- */
 let reading=null;
 function openNote(g){
+  $('#ownerIn').hidden=true;
   if(ONLINE){ const d=g.userData.data; reading=g;
     $('#readTitle').textContent=`${d.name}냥이가 쪽지를 가지고 왔어요`; $('#readSub').textContent=`${d.from}님이 보냈어요`;
     $('#replyForm').hidden=true; $('#replyShow').hidden=true; $('#replyBtn').hidden=true;
-    if(!(isOwner||d.fromUid===Net.uid)){ $('#readMsg').textContent='쪽지는 방 주인만 볼 수 있어요.'; $('#readSheet').classList.add('on'); return; }
+    if(!(isOwner||d.fromUid===Net.uid)){ $('#readMsg').textContent='쪽지는 방 주인만 볼 수 있어요.'; $('#ownerIn').hidden=!(Net.canOwnerIn&&Net.canOwnerIn()); $('#readSheet').classList.add('on'); return; }
     $('#readMsg').textContent='쪽지를 펼치는 중…'; $('#readSheet').classList.add('on');
     Net.note(d.key).then(n=>{ d.msg=n.msg||''; d.reply=n.reply||d.reply; $('#readMsg').textContent=d.msg;
       $('#replyShow').hidden=!d.reply; $('#replyShowMsg').textContent=d.reply||'';
@@ -974,7 +980,7 @@ $('#ornForm').addEventListener('submit',e=>{
   toast(`${name}님의 오너먼트가 트리에 달렸어요`); refresh(true);
 });
 function openOrn(o){
-  reading=null;
+  reading=null; $('#ownerIn').hidden=true;
   $('#readTitle').textContent=`${o.name}님이 단 오너먼트`; $('#readMsg').textContent=o.msg||'모두의 트리에는 메시지 없이 오너먼트만 달 수 있어요.';
   $('#readSub').textContent=treeIdx>0?`모두의 트리 ${PUB[treeIdx-1].no}번`:'우리 마을 트리';
   $('#replyShow').hidden=true; $('#replyForm').hidden=true; $('#replyBtn').hidden=true;
@@ -988,7 +994,7 @@ function go(v){
   VIEWS[view].az=az; VIEWS[view].el=el;
   view=v; az=VIEWS[v].az; el=VIEWS[v].el; target.set(...VIEWS[v].t);
   $('#roomBtns').hidden=v!=='room'; $('#villBtns').hidden=v!=='village'; $('#treeSw').hidden=v!=='village'; $('#hint').hidden=v!=='room'; treeHint();
-  $('#goBtn').textContent=v==='room'?'마을 가기':'내 방 가기';
+  $('#goBtn').textContent=v==='room'?'마을 가기':'내 방 가기'; $('#ownerLink').hidden=!(OWNER_HINT&&v==='room');
   $('#hint').textContent=v==='room'?'드래그로 둘러보기 · 두 손가락으로 확대':'두 손가락으로 확대 · 오너먼트를 누르면 메시지';
   $('#sample').textContent=v==='room'?'프로토타입 · 처음 두 마리는 예시예요 · 쪽지는 이 기기에만 저장돼요':'프로토타입 · 친구·오너먼트·모두의 트리는 예시예요 · 편지를 보낸 친구마다 집이 생겨요';
   resize(); if(v==='village'&&vilDist!=null) zoomVil(vilDist); refresh(false);
@@ -1170,7 +1176,7 @@ if(ONLINE){
     roomId=id; gate('<div class="gatebox"><p>방으로 가는 중…</p></div>');
     R('rooms/'+id+'/owner').once('value').then(s=>{
       if(!s.exists()){ showCreate('방을 찾을 수 없어요. 내 방을 새로 만들어 볼까요?'); return; }
-      isOwner=s.val()===Net.uid; if(!isOwner) saveSrc({...UTM,ref:UTM.ref||id}); logE('room_view',{role:isOwner?'owner':'visitor'}); if(isOwner){ myRoom=id; try{ localStorage.setItem(MYKEY,id); }catch(e){} }
+      isOwner=s.val()===Net.uid; OWNER_HINT=!isOwner&&!isGoogle(); $('#ownerLink').hidden=!(OWNER_HINT&&view==='room'); if(!isOwner) saveSrc({...UTM,ref:UTM.ref||id}); logE('room_view',{role:isOwner?'owner':'visitor'}); if(isOwner){ myRoom=id; try{ localStorage.setItem(MYKEY,id); }catch(e){} }
       setRoleUI(); gate('');
       R('rooms/'+id+'/name').on('value',n=>{ roomName=n.val()||''; netRoomName=roomName; relabel(); refresh(false); document.title=roomName?`${roomName}네 방 · 난롯불 냥이 방`:'난롯불 냥이 방'; });
       R('rooms/'+id+'/deco').on('value',d=>{ if(d.exists()){ Object.assign(deco,d.val()); applyDeco(true); } });
@@ -1189,6 +1195,18 @@ if(ONLINE){
   // 방 만들기: 방 주인은 구글 로그인 (방문자는 로그인 없이 냥이 보내기)
   const INAPP=/Instagram|FBAN|FBAV|KAKAOTALK|NAVER\(|Line\/|everytimeApp|DaumApps|wv\)/i.test(navigator.userAgent);
   const isGoogle=()=>auth.currentUser&&!auth.currentUser.isAnonymous;
+  // 로그인 안 한 브라우저에서 내 방을 열었을 때: 주인 로그인 안내
+  async function ownerLogin(){
+    logE('owner_login_click');
+    if(INAPP){ logE('inapp_block'); showInApp(); return; }
+    if(!(await googleIn())) return;
+    const r=await findMyRoom();
+    if(r&&r===roomId){ location.reload(); return; }
+    if(r){ toast('이 계정의 방은 따로 있어요. 내 방으로 갈게요',2200); setTimeout(()=>{ location.href='?room='+r; },1200); return; }
+    toast('이 계정으로 만든 방이 아니에요. 방을 만든 구글 계정으로 로그인해 주세요',3200);
+  }
+  $('#ownerLink').addEventListener('click',ownerLogin);
+  $('#ownerIn').addEventListener('click',()=>{ $('#readSheet').classList.remove('on'); ownerLogin(); });
   async function findMyRoom(){ if(!isGoogle()) return null; try{ const s=await R('users/'+Net.uid+'/room').once('value'); return s.val(); }catch(e){ return null; } }
   function showInApp(){
     gate(`<div class="gatebox"><h2>사파리나 크롬에서 열어 주세요</h2><p>인스타·카톡 안에서는 구글 로그인이 막혀 있어요. 오른쪽 위 ··· 메뉴에서 <b>다른 브라우저로 열기</b>를 누르거나, 링크를 복사해서 사파리·크롬에 붙여넣어 주세요.</p>
@@ -1241,6 +1259,7 @@ if(ONLINE){
   }
   // 저장 함수들
   Net={
+    canOwnerIn(){ return !isOwner&&!isGoogle(); },
     uid:null,
     sendCat(d){ logE('cat_send',{coat:d.coat}); const k=R('rooms/'+roomId+'/cats').push().key;
       const cat={name:d.name,coat:d.coat,from:d.from,fromUid:Net.uid,ts:TS}; if(myRoom&&myRoom!==roomId) cat.fromRoom=myRoom;
