@@ -223,11 +223,13 @@ textarea{width:100%;border:0;border-radius:14px;background:#fff6ea;color:var(--i
     <div class="joincat">🐈</div>
     <h2 id="joinTitle"></h2>
     <p>나도 방을 만들면 친구들이 냥이를 보내줘요.<br>크리스마스까지 몇 마리 모일까?</p>
+    <p class="joinnote">💌 방 주인이 답장하면 이 방에서 냥이를 눌러 볼 수 있어요. 내 방이 있으면 <b>답장함</b>으로도 와요.</p>
     <p class="totalline" hidden>🐈 지금까지 냥이 <b class="totalcats">0</b>마리가 친구 방에 놀러 갔어요</p>
     <div class="row"><button type="button" class="ghost" id="joinLater">나중에</button><button type="button" class="primary" id="joinMake">나도 내 방 만들기</button></div>
   </div>
 </div>
-<style>.joincat{font-size:46px;line-height:1;margin-bottom:10px}#joinSheet .sheet h2{word-break:keep-all}</style>
+<style>.joinnote{font-size:13px!important;color:#e9d6c3!important;background:rgba(255,246,234,.08);border-radius:12px;padding:8px 12px;line-height:1.45;margin:8px 0 4px!important}.joinnote b{color:#ffb15c}
+.joincat{font-size:46px;line-height:1;margin-bottom:10px}#joinSheet .sheet h2{word-break:keep-all}</style>
 <div class="sheet-bg" id="donSheet">
   <div class="sheet">
     <h2>서류 탈락 n번째…<br>붕어빵 한 개만 부탁드려요</h2>
@@ -949,7 +951,7 @@ $('#replyBtn').addEventListener('click',()=>{
   if(ONLINE) Net.reply(d,v).catch(()=>toast('답장을 보내지 못했어요'));
   reading.userData.note.material.color.setHex(0xf7a6b8); reading.userData.hop=1;
   $('#readSheet').classList.remove('on');
-  toast(`${d.name}냥이가 답장을 물고 친구에게 갈 준비를 해요`,2600);
+  toast(ONLINE?(d.fromRoom?`💌 ${d.from}님 방 답장함으로 답장을 보냈어요`:`💌 답장을 달았어요. ${d.from}님이 이 방에서 ${d.name}냥이를 누르면 볼 수 있어요`):`${d.name}냥이가 답장을 물고 친구에게 갈 준비를 해요`,3200);
 });
 $('#readSheet').addEventListener('click',e=>{ if(e.target.id==='readSheet') e.target.classList.remove('on'); });
 /* ---------- 오너먼트 달기 ---------- */
@@ -1174,7 +1176,11 @@ if(ONLINE){
     const c={...d,key}; cats.push(c);
     const g=makeCat(c,cats.length-1); if(anim){ g.userData.drop=1; g.position.y=6; }
     refresh(anim); showEmpty();
+    // 내가 보낸 냥이에 답장이 와 있으면 알려주기
+    if(!isOwner&&d.fromUid&&d.fromUid===Net.uid&&!anim) R('rooms/'+roomId+'/replies/'+key).once('value').then(r=>{ if(!r.val()) return; c.reply=r.val(); g.userData.note.material.color.setHex(0xf7a6b8); g.userData.hop=1;
+      if(!replyToasted){ replyToasted=true; setTimeout(()=>toast(`💌 ${d.name}냥이에게 답장이 왔어요! 분홍 편지를 단 냥이를 눌러보세요`,3600),1200); logE('reply_notice'); } }).catch(()=>{});
   }
+  let replyToasted=false;
   function startRoom(id){
     roomId=id; gate('<div class="gatebox"><p>방으로 가는 중…</p></div>');
     R('rooms/'+id+'/owner').once('value').then(s=>{
