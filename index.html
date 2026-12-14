@@ -1227,7 +1227,7 @@ if(ONLINE){
   $('#joinSheet').addEventListener('click',e=>{ if(e.target.id==='joinSheet'){ e.target.classList.remove('on'); logE('join_dismiss'); } });
   $('#joinMake').addEventListener('click',()=>{ $('#joinSheet').classList.remove('on'); logE('create_click',{from:'after_send',sent:'yes'}); showCreate(); });
   // 공유: 연 것(share_open)과 실제로 보낸 것(share_done)을 나눠 GA + DB(방 주인만)에 기록
-  const stat=k=>{ if(!isOwner||!roomId) return; R('rooms/'+roomId+'/stats/'+k).transaction(v=>(v||0)+1).catch(()=>{}); R('rooms/'+roomId+'/stats/last').set(TS).catch(()=>{}); };
+  const stat=k=>{ if(!isOwner||!roomId) return; R('rooms/'+roomId+'/stats/'+k).set(firebase.database.ServerValue.increment(1)).catch(()=>{}); R('rooms/'+roomId+'/stats/last').set(TS).catch(()=>{}); };
   async function doShare(where){
     const link=roomLink(roomId)+'&utm_source=friend&utm_medium='+(where==='village'?'village':'share'), method=navigator.share?'sheet':'copy';
     logE('share_open',{where,method,role:isOwner?'owner':'visitor'}); stat(where==='village'?'vshare_open':'share_open');
