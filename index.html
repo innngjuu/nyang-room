@@ -1312,9 +1312,9 @@ if(ONLINE){
   Net={
     canOwnerIn(){ return !isOwner&&!isGoogle(); },
     uid:null,
-    sendCat(d){ logE('cat_send',{coat:d.coat}); const k=R('rooms/'+roomId+'/cats').push().key;
+    sendCat(d){ logE('cat_try',{coat:d.coat}); const k=R('rooms/'+roomId+'/cats').push().key;
       const cat={name:d.name,coat:d.coat,from:d.from,fromUid:Net.uid,ts:TS}; if(myRoom&&myRoom!==roomId) cat.fromRoom=myRoom;
-      return R('rooms/'+roomId).update({['cats/'+k]:cat,['notes/'+k]:d.msg}).then(()=>{ R('public/stats/cats').set(firebase.database.ServerValue.increment(1)).catch(()=>{}); }); },
+      return R('rooms/'+roomId).update({['cats/'+k]:cat,['notes/'+k]:d.msg}).catch(e=>{ logE('cat_send_fail',{code:String((e&&e.code)||e).slice(0,60),auth:Net.uid?'y':'n'}); throw e; }).then(()=>{ logE('cat_send',{coat:d.coat}); R('public/stats/cats').set(firebase.database.ServerValue.increment(1)).catch(()=>{}); }); },
     cheer(text){ return R('cheers/'+Net.uid).set({msg:clean(text).slice(0,80),ts:TS,room:roomId||''}).then(()=>{ R('public/stats/cheers').set(firebase.database.ServerValue.increment(1)).catch(()=>{}); }); },
     note(k){ return Promise.all([R('rooms/'+roomId+'/notes/'+k).once('value'),R('rooms/'+roomId+'/replies/'+k).once('value')]).then(([n,r])=>({msg:n.val(),reply:r.val()})); },
     reply(c,text){ logE('reply_send'); const ps=[R('rooms/'+roomId+'/replies/'+c.key).set(text)];
