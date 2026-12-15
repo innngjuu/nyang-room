@@ -221,6 +221,17 @@ textarea{width:100%;border:0;border-radius:14px;background:#fff6ea;color:var(--i
     <div class="row"><button type="button" class="primary" id="listClose">닫기</button></div>
   </div>
 </div>
+<div class="sheet-bg" id="shareSheet">
+  <div class="sheet">
+    <h2 id="shTitle">내 방 링크 보내기</h2>
+    <p>친구가 이 링크로 들어와서 냥이를 보내줘요.<br><b>링크 복사</b>를 누르고 카톡·인스타 DM·스토리에 붙여넣어 주세요.</p>
+    <div class="linkbox" id="shLink"></div>
+    <p class="shmsg" id="shMsg" hidden></p>
+    <div class="row"><button type="button" class="ghost" id="shApp" hidden>다른 앱으로 보내기</button><button type="button" class="primary" id="shCopy">링크 복사</button></div>
+    <p class="shtip">💡 인스타 스토리에 올릴 땐 <b>스티커 → 링크</b>에 붙여넣으면 눌러서 들어올 수 있어요.</p>
+    <button type="button" class="glink" id="shClose">닫기</button>
+  </div>
+</div>
 <div class="sheet-bg" id="joinSheet">
   <div class="sheet">
     <div class="joincat">🐈</div>
@@ -232,7 +243,12 @@ textarea{width:100%;border:0;border-radius:14px;background:#fff6ea;color:var(--i
   </div>
 </div>
 <style>.joinnote{font-size:13px!important;color:#e9d6c3!important;background:rgba(255,246,234,.08);border-radius:12px;padding:8px 12px;line-height:1.45;margin:8px 0 4px!important}.joinnote b{color:#ffb15c}
-.joincat{font-size:46px;line-height:1;margin-bottom:10px}#joinSheet .sheet h2{word-break:keep-all}</style>
+.joincat{font-size:46px;line-height:1;margin-bottom:10px}#joinSheet .sheet h2{word-break:keep-all}
+.linkbox{background:#1f1611;border:1px dashed rgba(255,246,234,.3);border-radius:12px;padding:10px 12px;font-size:12px;color:#f3dcc0;word-break:break-all;user-select:all;-webkit-user-select:all;margin:4px 0 10px}
+.shmsg{font-size:14px!important;font-weight:700;color:#9fe0a8!important;margin:0 0 10px!important;text-align:center}
+.shtip{font-size:12px!important;color:var(--muted);margin:12px 0 0!important;line-height:1.5}.shtip b{color:#ffb15c}
+#shareSheet .glink{display:block;margin:10px auto 0;background:none;border:0;box-shadow:none;color:var(--muted);font-size:13px;text-decoration:underline;width:auto;min-height:auto;padding:4px}
+#shareSheet .row{display:flex;gap:10px}#shareSheet .row button{flex:1}#shareSheet .row button[hidden]{display:none}</style>
 <div class="sheet-bg" id="donSheet">
   <div class="sheet">
     <h2>서류 탈락 n번째…<br>붕어빵 한 개만 부탁드려요</h2>
@@ -1331,13 +1347,26 @@ if(ONLINE){
   $('#joinMake').addEventListener('click',()=>{ $('#joinSheet').classList.remove('on'); logE('create_click',{from:'after_send',sent:'yes'}); showCreate(); });
   // 공유: 연 것(share_open)과 실제로 보낸 것(share_done)을 나눠 GA + DB(방 주인만)에 기록
   const stat=k=>{ if(!isOwner||!roomId) return; R('rooms/'+roomId+'/stats/'+k).set(firebase.database.ServerValue.increment(1)).catch(()=>{}); R('rooms/'+roomId+'/stats/last').set(TS).catch(()=>{}); };
-  async function doShare(where){
-    const link=roomLink(roomId)+'&utm_source=friend&utm_medium='+(where==='village'?'village':'share'), method=navigator.share?'sheet':'copy';
-    logE('share_open',{where,method,role:isOwner?'owner':'visitor'}); stat(where==='village'?'vshare_open':'share_open');
-    const done=()=>{ logE('share_done',{where,method,role:isOwner?'owner':'visitor'}); stat(where==='village'?'vshare_done':'share_done'); };
-    if(navigator.share){ try{ await navigator.share({title:`${roomName}네 난롯불 방`,text:'내 방에 냥이 한 마리 보내줘!',url:link}); done(); }catch(e){} return; }
-    try{ await navigator.clipboard.writeText(link); done(); toast(where==='village'?'마을 링크를 복사했어요':'방 링크를 복사했어요'); }catch(e){ toast(link,4000); }
+  let shWhere='room', shLinkV='';
+  function doShare(where){
+    shWhere=where; shLinkV=roomLink(roomId)+'&utm_source=friend&utm_medium='+(where==='village'?'village':'share');
+    const role=isOwner?'owner':'visitor';
+    logE('share_open',{where,method:'sheet',role}); stat(where==='village'?'vshare_open':'share_open');
+    $('#shTitle').textContent=where==='village'?'우리 마을 링크 보내기':(isOwner?'내 방 링크 보내기':`${roomName?roomName+'네 ':''}방 링크 보내기`);
+    $('#shLink').textContent=shLinkV; $('#shMsg').hidden=true; $('#shCopy').textContent='링크 복사';
+    $('#shApp').hidden=!navigator.share; $('#shareSheet').classList.add('on');
   }
+  const shDone=method=>{ logE('share_done',{where:shWhere,method,role:isOwner?'owner':'visitor'}); stat(shWhere==='village'?'vshare_done':'share_done'); };
+  $('#shCopy').addEventListener('click',async()=>{
+    let ok=false; try{ await navigator.clipboard.writeText(shLinkV); ok=true; }catch(e){}
+    if(!ok){ try{ const t=document.createElement('textarea'); t.value=shLinkV; t.setAttribute('readonly',''); t.style.cssText='position:fixed;opacity:0'; document.body.appendChild(t); t.select(); t.setSelectionRange(0,9999); ok=document.execCommand('copy'); t.remove(); }catch(e){} }
+    const m=$('#shMsg'); m.hidden=false;
+    if(ok){ shDone('copy'); $('#shCopy').textContent='✓ 복사됐어요'; m.textContent='복사 완료! 이제 카톡이나 인스타에 붙여넣기만 하면 돼요 🐈'; }
+    else{ const r=document.createRange(); r.selectNodeContents($('#shLink')); const sel=getSelection(); sel.removeAllRanges(); sel.addRange(r); m.textContent='위 링크를 길게 눌러 복사해 주세요'; }
+  });
+  $('#shApp').addEventListener('click',async()=>{ try{ await navigator.share({title:`${roomName}네 난롯불 방`,text:'내 방에 냥이 한 마리 보내줘!',url:shLinkV}); shDone('sheet'); $('#shareSheet').classList.remove('on'); }catch(e){} });
+  $('#shClose').addEventListener('click',()=>$('#shareSheet').classList.remove('on'));
+  $('#shareSheet').addEventListener('click',e=>{ if(e.target.id==='shareSheet') e.target.classList.remove('on'); });
   $('#shareBtn').onclick=()=>doShare('room');
   $('#vShareBtn').addEventListener('click',()=>doShare('village'));
   $('#inboxBtn').addEventListener('click',()=>{
