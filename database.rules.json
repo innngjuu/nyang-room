@@ -2,11 +2,12 @@
   "rules": {
     "rooms": {
       "$room": {
-        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && !data.exists() && newData.child('owner').val() === auth.uid",
+        ".write": "auth != null && !data.exists() && newData.child('owner').val() === auth.uid",
         ".validate": "newData.hasChildren(['owner', 'name'])",
         "owner": {
           ".read": true,
-          ".validate": "newData.isString()"
+          ".validate": "newData.isString()",
+          ".write": "auth != null && data.exists() && newData.val() === auth.uid && root.child('secrets/' + root.child('claims/' + auth.uid).val() + '/room').val() === $room"
         },
         "createdAt": {
           ".read": true
@@ -185,6 +186,24 @@
         "$other": {
           ".validate": false
         }
+      }
+    },
+    "secrets": {
+      "$key": {
+        ".write": "auth != null && $key.length >= 16 && $key.length <= 40 && ((!data.exists() && root.child('rooms/' + newData.child('room').val() + '/owner').val() === auth.uid) || (!newData.exists() && root.child('rooms/' + data.child('room').val() + '/owner').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['room'])",
+        "room": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "claims": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isString() && root.child('secrets/' + newData.val() + '/room').exists()"
       }
     }
   }
