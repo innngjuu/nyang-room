@@ -224,7 +224,7 @@ textarea{width:100%;border:0;border-radius:14px;background:#fff6ea;color:var(--i
 <div class="sheet-bg" id="shareSheet">
   <div class="sheet">
     <h2 id="shTitle">내 방 링크 보내기</h2>
-    <p>친구가 이 링크로 들어와서 냥이를 보내줘요.<br><b>링크 복사</b>를 누르고 카톡·인스타 DM·스토리에 붙여넣어 주세요.</p>
+    <p id="shDesc">친구가 이 링크로 들어와서 냥이를 보내줘요.<br><b>링크 복사</b>를 누르고 카톡·인스타 DM·스토리에 붙여넣어 주세요.</p>
     <div class="linkbox" id="shLink"></div>
     <p class="shmsg" id="shMsg" hidden></p>
     <div class="row"><button type="button" class="ghost" id="shApp" hidden>다른 앱으로 보내기</button><button type="button" class="primary" id="shCopy">링크 복사</button></div>
@@ -1208,7 +1208,7 @@ if(ONLINE){
     R('rooms/'+id+'/owner').once('value').then(s=>{
       if(!s.exists()){ showCreate('방을 찾을 수 없어요. 내 방을 새로 만들어 볼까요?'); return; }
       isOwner=s.val()===Net.uid; ownerMode=isOwner?(isGoogle()?'':'save'):(getClaim(id)?'claim':(isGoogle()?'':'login')); OWNER_HINT=!!ownerMode; paintOwnerLink(); if(!isOwner) saveSrc({...UTM,ref:UTM.ref||id}); logE('room_view',{role:isOwner?'owner':'visitor'}); if(isOwner){ myRoom=id; try{ localStorage.setItem(MYKEY,id); }catch(e){} ownerVisitLog(id); }
-      setRoleUI(); gate(''); if(isOwner&&qs.get('new')){ qs.delete('new'); history.replaceState(null,'','?'+qs); setTimeout(()=>toast(ownerMode?'방이 생겼어요! 위의 🔒 내 방 저장하기를 눌러 두면 방을 잃지 않아요':'방이 생겼어요! 친구들에게 공유해 보세요',3600),900); }
+      setRoleUI(); gate(''); if(isOwner&&qs.get('new')){ qs.delete('new'); history.replaceState(null,'','?'+qs); setTimeout(()=>doShare('room',true),900); }
       R('rooms/'+id+'/name').on('value',n=>{ roomName=n.val()||''; netRoomName=roomName; relabel(); refresh(false); document.title=roomName?`${roomName}네 방 · 난롯불 냥이 방`:'난롯불 냥이 방'; });
       R('rooms/'+id+'/deco').on('value',d=>{ if(d.exists()){ Object.assign(deco,d.val()); applyDeco(true); } });
       R('rooms/'+id+'/cats').once('value').then(all=>{
@@ -1315,7 +1315,7 @@ if(ONLINE){
       try{ const ref=R('rooms').push(), src=srcParams(); if(src.ref===ref.key) delete src.ref; await ref.set({owner:Net.uid,name,createdAt:TS,...(Object.keys(src).length?{src}:{})}); await R('users/'+Net.uid+'/room').set(ref.key);
         if(!isGoogle()){ const a=new Uint8Array(15); crypto.getRandomValues(a); const key=[...a].map(b=>b.toString(36).padStart(2,'0')).join('').slice(0,24); await R('secrets/'+key).set({room:ref.key}); try{ localStorage.setItem(CLAIMKEY+ref.key,key); }catch(e){} }
         logE('room_create',{via:src.ref?'friend':(src.utm_source||'direct'),auth:isGoogle()?'google':'anon'});
-        try{ localStorage.setItem(MYKEY,ref.key); }catch(e){} setTimeout(()=>{ location.href='?room='+ref.key+(isGoogle()?'':'&new=1'); },400); }
+        try{ localStorage.setItem(MYKEY,ref.key); }catch(e){} setTimeout(()=>{ location.href='?room='+ref.key+'&new=1'; },400); }
       catch(e){ console.error(e); $('#gMake').disabled=false; toast('방을 만들지 못했어요. 잠시 후 다시 해 주세요'); }
     });
   }
@@ -1359,11 +1359,12 @@ if(ONLINE){
   // 공유: 연 것(share_open)과 실제로 보낸 것(share_done)을 나눠 GA + DB(방 주인만)에 기록
   const stat=k=>{ if(!isOwner||!roomId) return; R('rooms/'+roomId+'/stats/'+k).set(firebase.database.ServerValue.increment(1)).catch(()=>{}); R('rooms/'+roomId+'/stats/last').set(TS).catch(()=>{}); };
   let shWhere='room', shLinkV='';
-  function doShare(where){
+  function doShare(where,auto){
     shWhere=where; shLinkV=roomLink(roomId)+'&utm_source=friend&utm_medium='+(where==='village'?'village':'share');
     const role=isOwner?'owner':'visitor';
-    logE('share_open',{where,method:'sheet',role}); stat(where==='village'?'vshare_open':'share_open');
-    $('#shTitle').textContent=where==='village'?'우리 마을 링크 보내기':(isOwner?'내 방 링크 보내기':`${roomName?roomName+'네 ':''}방 링크 보내기`);
+    logE('share_open',{where,method:auto?'auto':'sheet',role}); stat(where==='village'?'vshare_open':'share_open');
+    $('#shDesc').innerHTML=auto?'친구한테 이 링크를 보내야 냥이가 놀러 와요 🐈<br><b>링크 복사</b>를 누르고 카톡·인스타 DM·스토리에 붙여넣어 주세요.'+(ownerMode==='save'?'<br><span style="font-size:12px;opacity:.8">🔒 방 저장은 닫은 뒤 위의 버튼으로 할 수 있어요</span>':''):'친구가 이 링크로 들어와서 냥이를 보내줘요.<br><b>링크 복사</b>를 누르고 카톡·인스타 DM·스토리에 붙여넣어 주세요.';
+    $('#shTitle').textContent=auto?'🎉 내 방이 생겼어요!':where==='village'?'우리 마을 링크 보내기':(isOwner?'내 방 링크 보내기':`${roomName?roomName+'네 ':''}방 링크 보내기`);
     $('#shLink').textContent=shLinkV; $('#shMsg').hidden=true; $('#shCopy').textContent='링크 복사';
     $('#shApp').hidden=!navigator.share; $('#shareSheet').classList.add('on');
   }
