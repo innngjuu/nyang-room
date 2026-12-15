@@ -1207,7 +1207,7 @@ if(ONLINE){
     roomId=id; gate('<div class="gatebox"><p>방으로 가는 중…</p></div>');
     R('rooms/'+id+'/owner').once('value').then(s=>{
       if(!s.exists()){ showCreate('방을 찾을 수 없어요. 내 방을 새로 만들어 볼까요?'); return; }
-      isOwner=s.val()===Net.uid; ownerMode=isOwner?(isGoogle()?'':'save'):(getClaim(id)?'claim':(isGoogle()?'':'login')); OWNER_HINT=!!ownerMode; paintOwnerLink(); if(!isOwner) saveSrc({...UTM,ref:UTM.ref||id}); logE('room_view',{role:isOwner?'owner':'visitor'}); if(isOwner){ myRoom=id; try{ localStorage.setItem(MYKEY,id); }catch(e){} }
+      isOwner=s.val()===Net.uid; ownerMode=isOwner?(isGoogle()?'':'save'):(getClaim(id)?'claim':(isGoogle()?'':'login')); OWNER_HINT=!!ownerMode; paintOwnerLink(); if(!isOwner) saveSrc({...UTM,ref:UTM.ref||id}); logE('room_view',{role:isOwner?'owner':'visitor'}); if(isOwner){ myRoom=id; try{ localStorage.setItem(MYKEY,id); }catch(e){} ownerVisitLog(id); }
       setRoleUI(); gate(''); if(isOwner&&qs.get('new')){ qs.delete('new'); history.replaceState(null,'','?'+qs); setTimeout(()=>toast(ownerMode?'방이 생겼어요! 위의 🔒 내 방 저장하기를 눌러 두면 방을 잃지 않아요':'방이 생겼어요! 친구들에게 공유해 보세요',3600),900); }
       R('rooms/'+id+'/name').on('value',n=>{ roomName=n.val()||''; netRoomName=roomName; relabel(); refresh(false); document.title=roomName?`${roomName}네 방 · 난롯불 냥이 방`:'난롯불 냥이 방'; });
       R('rooms/'+id+'/deco').on('value',d=>{ if(d.exists()){ Object.assign(deco,d.val()); applyDeco(true); } });
@@ -1227,6 +1227,17 @@ if(ONLINE){
   const INAPP=/Instagram|FBAN|FBAV|KAKAOTALK|NAVER\(|Line\/|everytimeApp|DaumApps|wv\)/i.test(navigator.userAgent);
   const isGoogle=()=>auth.currentUser&&!auth.currentUser.isAnonymous;
   // 로그인 안 한 브라우저에서 내 방을 열었을 때: 주인 로그인 안내
+  // 방 주인이 자기 방에 다시 들어올 때: 얼마나 자주, 얼마 만에, 새 냥이가 있었는지 (기다림 측정)
+  function ownerVisitLog(id){
+    const K='nyang-ownerseen-'+id, now=Date.now(); let last=0,n=0;
+    try{ const o=JSON.parse(localStorage.getItem(K)||'{}'); last=o.t||0; n=o.n||0; }catch(e){}
+    if(last&&now-last<10*60*1000) return;   // 10분 안 새로고침은 같은 방문
+    Promise.all([R('rooms/'+id+'/cats').once('value'),R('rooms/'+id+'/createdAt').once('value')]).then(([cs,cr])=>{
+      const cats=Object.values(cs.val()||{}), nw=last?cats.filter(c=>(c.ts||0)>last).length:cats.length, made=cr.val()||0;
+      logE('owner_visit',{visit_n:n+1,gap_h:last?Math.round((now-last)/36e5):-1,age_h:made?Math.round((now-made)/36e5):-1,new_cats:nw,total_cats:cats.length,got_new:nw>0?'y':'n'});
+      try{ localStorage.setItem(K,JSON.stringify({t:now,n:n+1})); }catch(e){}
+    }).catch(()=>{});
+  }
   let ownerMode='';
   function paintOwnerLink(){ const b=$('#ownerLink'); b.textContent=ownerMode==='login'?'이 방 주인이세요? 로그인하고 쪽지 읽기 ›':ownerMode==='claim'?'🔒 내 방 이 브라우저로 옮기기 (구글로 저장) ›':'🔒 내 방 저장하기 · 안 하면 방을 잃을 수 있어요 ›'; b.classList.toggle('save',ownerMode!=='login'); b.hidden=!(OWNER_HINT&&view==='room'); }
   // 방 주인을 새 계정으로 옮기기: secrets/열쇠 → claims/내uid → owner 변경
