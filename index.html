@@ -983,8 +983,12 @@ $('#sendForm').addEventListener('submit',e=>{
   const name=$('#nameIn').value.trim().replace(/냥이$/,''), msg=$('#msgIn').value.trim();
   if(!name||!msg) return;
   const from=$('#fromIn').value.trim(); if(!from) return;
-  if(ONLINE){ Net.sendCat({name,coat,msg,from}).then(()=>{ if(Net.afterSend&&Net.afterSend(name)) return; setTimeout(()=>toast(`${name}냥이가 쪽지를 물고 놀러 갔어요`),500); }).catch(()=>toast('보내지 못했어요. 다시 해 주세요'));
-    $('#sendSheet').classList.remove('on'); e.target.reset(); $('#msgCount').textContent='0 / 80'; return; }
+  if(ONLINE){ const btn=e.target.querySelector('button[type=submit]'); if(btn.disabled) return; btn.disabled=true; btn.textContent='보내는 중…';
+    Net.sendCat({name,coat,msg,from}).then(()=>{ btn.disabled=false; btn.textContent='보내기';
+      $('#sendSheet').classList.remove('on'); e.target.reset(); $('#msgCount').textContent='0 / 80';
+      if(Net.afterSend&&Net.afterSend(name)) return; setTimeout(()=>toast(`${name}냥이가 쪽지를 물고 놀러 갔어요`),500); })
+    .catch(()=>{ btn.disabled=false; btn.textContent='다시 보내기'; toast('보내지 못했어요. 쪽지는 그대로 있으니 다시 눌러 주세요',4000); });
+    return; }
   const d={name,coat,msg,from}; cats.push(d); save();
   const g=makeCat(d,cats.length-1); g.userData.drop=1; g.position.y=6;
   $('#sendSheet').classList.remove('on'); e.target.reset(); $('#msgCount').textContent='0 / 80';
@@ -1385,9 +1389,18 @@ if(ONLINE){
   Net={
     canOwnerIn(){ return !isOwner&&!isGoogle(); },
     uid:null,
-    sendCat(d){ logE('cat_try',{coat:d.coat}); const k=R('rooms/'+roomId+'/cats').push().key;
-      const cat={name:d.name,coat:d.coat,from:d.from,fromUid:Net.uid,ts:TS}; if(myRoom&&myRoom!==roomId) cat.fromRoom=myRoom;
-      return R('rooms/'+roomId).update({['cats/'+k]:cat,['notes/'+k]:d.msg}).catch(e=>{ logE('cat_send_fail',{code:String((e&&e.code)||e).slice(0,60),auth:Net.uid?'y':'n'}); throw e; }).then(()=>{ logE('cat_send',{coat:d.coat}); R('public/stats/cats').set(firebase.database.ServerValue.increment(1)).catch(()=>{}); }); },
+    async sendCat(d){ logE('cat_try',{coat:d.coat});
+      const why=(e,retry)=>[String((e&&e.code)||e||'?').slice(0,24),'u='+(!auth.currentUser?'none':auth.currentUser.uid===Net.uid?'ok':'diff'),'room='+(netRoomName?'y':'n'),'on='+(navigator.onLine?'y':'n'),'app='+(INAPP?'y':'n'),'n='+d.name.length,'f='+d.from.length,'m='+d.msg.length,'r='+retry].join('|');
+      const once=()=>{ const k=R('rooms/'+roomId+'/cats').push().key;
+        const cat={name:d.name,coat:d.coat,from:d.from,fromUid:Net.uid,ts:TS}; if(myRoom&&myRoom!==roomId) cat.fromRoom=myRoom;
+        return Promise.race([R('rooms/'+roomId).update({['cats/'+k]:cat,['notes/'+k]:d.msg}),new Promise((_,no)=>setTimeout(()=>no({code:'timeout'}),15000))]); };
+      if(!auth.currentUser){ try{ await auth.signInAnonymously(); }catch(e){} }
+      if(auth.currentUser) Net.uid=auth.currentUser.uid;
+      try{ await once(); }
+      catch(e){ logE('cat_send_fail',{code:String((e&&e.code)||e).slice(0,40),why:why(e,0),auth:Net.uid?'y':'n'});
+        try{ if(!auth.currentUser) await auth.signInAnonymously(); else await auth.currentUser.getIdToken(true); Net.uid=auth.currentUser.uid; await once(); logE('cat_send_retry_ok'); }
+        catch(e2){ logE('cat_send_fail',{code:String((e2&&e2.code)||e2).slice(0,40),why:why(e2,1),auth:Net.uid?'y':'n'}); throw e2; } }
+      logE('cat_send',{coat:d.coat}); R('public/stats/cats').set(firebase.database.ServerValue.increment(1)).catch(()=>{}); },
     cheer(text){ return R('cheers/'+Net.uid).set({msg:clean(text).slice(0,80),ts:TS,room:roomId||''}).then(()=>{ R('public/stats/cheers').set(firebase.database.ServerValue.increment(1)).catch(()=>{}); }); },
     note(k){ return Promise.all([R('rooms/'+roomId+'/notes/'+k).once('value'),R('rooms/'+roomId+'/replies/'+k).once('value')]).then(([n,r])=>({msg:n.val(),reply:r.val()})); },
     reply(c,text){ logE('reply_send'); const ps=[R('rooms/'+roomId+'/replies/'+c.key).set(text)];
